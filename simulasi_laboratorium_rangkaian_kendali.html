@@ -1,0 +1,1870 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LabSim Elektro — Simulasi Rangkaian DC, Switching & Sistem Kendali</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        lab: {
+                            bg: '#090d16',
+                            panel: '#111827',
+                            card: '#1a2234',
+                            border: '#2a364f',
+                            cyan: '#06b6d4',
+                            amber: '#f59e0b',
+                            emerald: '#10b981',
+                            rose: '#f43f5e'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Kustomisasi scrollbar & slider untuk nuansa instrumen laboratorium */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #090d16;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #2a364f;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #06b6d4;
+        }
+
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            background: #1f2937;
+            height: 6px;
+            border-radius: 999px;
+            outline: none;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: #06b6d4;
+            cursor: pointer;
+            box-shadow: 0 0 10px rgba(6, 182, 212, 0.6);
+            transition: transform 0.1s ease;
+        }
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.15);
+        }
+        input[type="range"].amber-slider::-webkit-slider-thumb {
+            background: #f59e0b;
+            box-shadow: 0 0 10px rgba(245, 158, 11, 0.6);
+        }
+        input[type="range"].emerald-slider::-webkit-slider-thumb {
+            background: #10b981;
+            box-shadow: 0 0 10px rgba(16, 185, 129, 0.6);
+        }
+
+        .scope-glow {
+            box-shadow: inset 0 0 25px rgba(6, 182, 212, 0.08);
+        }
+    </style>
+</head>
+<body class="bg-lab-bg text-slate-200 font-sans antialiased min-h-screen flex flex-col selection:bg-cyan-500 selection:text-slate-950">
+
+    <!-- Header / Top Bar -->
+    <header class="bg-lab-panel border-b border-lab-border sticky top-0 z-30 backdrop-blur-md bg-opacity-90">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-500 to-blue-600 flex items-center justify-center shadow-lg shadow-cyan-500/20">
+                    <!-- Icon Oscilloscope / Wave -->
+                    <svg class="w-6 h-6 text-slate-950" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 12h3l3-8 4 16 3-8h5" />
+                    </svg>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="text-lg sm:text-xl font-bold tracking-tight text-white">LabSim <span class="text-cyan-400">Elektro</span></h1>
+                        <span class="text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded-full bg-cyan-500/10 text-cyan-400 border border-cyan-500/30">Real-Time Solver</span>
+                    </div>
+                    <p class="text-xs text-slate-400">Pemodelan Transien Rangkaian DC, Konverter Switching & Sistem Kendali PID</p>
+                </div>
+            </div>
+
+            <!-- Navigasi Tab Utama -->
+            <nav class="flex bg-lab-bg p-1 rounded-xl border border-lab-border overflow-x-auto" role="tablist">
+                <button id="tab-btn-dc" onclick="switchTab('dc')" class="tab-btn flex-1 sm:flex-none px-4 py-2 rounded-lg text-xs sm:text-sm font-medium transition-all flex items-center justify-center gap-2 bg-cyan-500/15 text-cyan-300 border border-cyan-500/40 shadow-sm">
+                    <span class="w-2 h-2 rounded-full bg-cyan-400 animate-pulse"></span>
+                    1. Rangkaian DC (RC/RLC)
+                </button>
+                <button id="tab-btn-buck" onclick="switchTab('buck')" class="tab-btn flex-1 sm:flex-none px-4 py-2 rounded-lg text-xs sm:text-sm font-medium text-slate-400 hover:text-slate-200 transition-all flex items-center justify-center gap-2 border border-transparent">
+                    <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+                    2. Switching (Buck PWM)
+                </button>
+                <button id="tab-btn-pid" onclick="switchTab('pid')" class="tab-btn flex-1 sm:flex-none px-4 py-2 rounded-lg text-xs sm:text-sm font-medium text-slate-400 hover:text-slate-200 transition-all flex items-center justify-center gap-2 border border-transparent">
+                    <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                    3. Sistem Kendali (PID)
+                </button>
+            </nav>
+        </div>
+    </header>
+
+    <!-- Konten Utama -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-5 space-y-5">
+
+        <!-- Bar Kontrol Global Simulasi -->
+        <div class="bg-lab-panel border border-lab-border rounded-2xl p-3.5 sm:px-5 flex flex-wrap items-center justify-between gap-3 shadow-lg">
+            <div class="flex flex-wrap items-center gap-2">
+                <button id="btn-play-pause" onclick="togglePlayPause()" class="px-4 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-semibold text-xs sm:text-sm flex items-center gap-2 transition shadow-md shadow-cyan-500/20">
+                    <svg id="icon-pause" class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zM7 8a1 1 0 012 0v4a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v4a1 1 0 102 0V8a1 1 0 00-1-1z" clip-rule="evenodd"/></svg>
+                    <svg id="icon-play" class="w-4 h-4 hidden" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd"/></svg>
+                    <span id="label-play-pause">Jeda (Pause)</span>
+                </button>
+
+                <button onclick="resetSimulation()" class="px-3.5 py-2 rounded-xl bg-lab-card hover:bg-slate-700 text-slate-200 border border-lab-border font-medium text-xs sm:text-sm flex items-center gap-1.5 transition">
+                    <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
+                    Reset
+                </button>
+
+                <button id="btn-trigger" onclick="triggerAction()" class="px-3.5 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/40 font-medium text-xs sm:text-sm flex items-center gap-1.5 transition">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" /></svg>
+                    <span id="label-trigger">Toggle Sakelar / Step</span>
+                </button>
+            </div>
+
+            <!-- Preset Skenario Dinamis -->
+            <div class="flex flex-wrap items-center gap-2">
+                <span class="text-xs text-slate-400 font-medium">Preset Skenario:</span>
+                <div id="preset-container" class="flex flex-wrap gap-1.5"></div>
+            </div>
+        </div>
+
+        <!-- Grid Utama: Panel Parameter (Kiri) & Visualisasi Skematik + Osiloskop (Kanan) -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+
+            <!-- KOLOM KIRI: Kontrol Parameter -->
+            <div class="lg:col-span-4 space-y-5">
+                <!-- Panel Parameter Tab 1: DC -->
+                <div id="controls-dc" class="control-panel bg-lab-panel border border-lab-border rounded-2xl p-5 space-y-4 shadow-lg">
+                    <div class="flex items-center justify-between border-b border-lab-border pb-3">
+                        <h2 class="text-sm font-bold uppercase tracking-wider text-cyan-400">Parameter Rangkaian DC</h2>
+                        <select id="dc-topology" onchange="changeDcTopology()" class="bg-lab-bg border border-lab-border text-xs rounded-lg px-2.5 py-1.5 text-slate-200 focus:outline-none focus:border-cyan-500">
+                            <option value="RLC">RLC Seri (Orde-2)</option>
+                            <option value="RC">RC Seri (Orde-1)</option>
+                        </select>
+                    </div>
+
+                    <!-- Tegangan Sumber V -->
+                    <div class="space-y-1.5">
+                        <div class="flex justify-between text-xs">
+                            <label class="text-slate-300 font-medium">Tegangan Sumber (V<sub>s</sub>)</label>
+                            <div class="flex items-center gap-1 font-mono text-cyan-400">
+                                <input type="number" id="dc-v-num" value="12" min="1" max="50" step="1" class="w-14 bg-lab-bg border border-lab-border rounded px-1.5 py-0.5 text-right text-xs" oninput="syncParam('dc-v', this.value)">
+                                <span>V</span>
+                            </div>
+                        </div>
+                        <input type="range" id="dc-v" min="1" max="50" step="1" value="12" class="w-full" oninput="syncParam('dc-v', this.value)">
+                    </div>
+
+                    <!-- Resistansi R -->
+                    <div class="space-y-1.5">
+                        <div class="flex justify-between text-xs">
+                            <label class="text-slate-300 font-medium">Resistansi (R)</label>
+                            <div class="flex items-center gap-1 font-mono text-amber-400">
+                                <input type="number" id="dc-r-num" value="10" min="1" max="200" step="1" class="w-14 bg-lab-bg border border-lab-border rounded px-1.5 py-0.5 text-right text-xs" oninput="syncParam('dc-r', this.value)">
+                                <span>Ω</span>
+                            </div>
+                        </div>
+                        <input type="range" id="dc-r" min="1" max="200" step="1" value="10" class="w-full amber-slider" oninput="syncParam('dc-r', this.value)">
+                    </div>
+
+                    <!-- Induktansi L -->
+                    <div id="dc-l-group" class="space-y-1.5">
+                        <div class="flex justify-between text-xs">
+                            <label class="text-slate-300 font-medium">Induktansi (L)</label>
+                            <div class="flex items-center gap-1 font-mono text-emerald-400">
+                                <input type="number" id="dc-l-num" value="50" min="5" max="500" step="5" class="w-14 bg-lab-bg border border-lab-border rounded px-1.5 py-0.5 text-right text-xs" oninput="syncParam('dc-l', this.value)">
+                                <span>mH</span>
+                            </div>
+                        </div>
+                        <input type="range" id="dc-l" min="5" max="500" step="5" value="50" class="w-full emerald-slider" oninput="syncParam('dc-l', this.value)">
+                    </div>
+
+                    <!-- Kapasitansi C -->
+                    <div class="space-y-1.5">
+                        <div class="flex justify-between text-xs">
+                            <label class="text-slate-300 font-medium">Kapasitansi (C)</label>
+                            <div class="flex items-center gap-1 font-mono text-cyan-400">
+                                <input type="number" id="dc-c-num" value="500" min="50" max="5000" step="50" class="w-16 bg-lab-bg border border-lab-border rounded px-1.5 py-0.5 text-right text-xs" oninput="syncParam('dc-c', this.value)">
+                                <span>µF</span>
+                            </div>
+                        </div>
+                        <input type="range" id="dc-c" min="50" max="5000" step="50" value="500" class="w-full" oninput="syncParam('dc-c', this.value)">
+                    </div>
+
+                    <!-- Indikator Karakteristik Redaman -->
+                    <div class="bg-lab-bg border border-lab-border rounded-xl p-3 space-y-2 text-xs">
+                        <div class="flex justify-between">
+                            <span class="text-slate-400">Status Sakelar:</span>
+                            <span id="dc-switch-status" class="font-mono font-semibold text-emerald-400">TERTUTUP (Charging)</span>
+                        </div>
+                        <div id="dc-damping-info" class="flex justify-between">
+                            <span class="text-slate-400">Faktor Redaman (ζ):</span>
+                            <span id="dc-zeta-val" class="font-mono font-semibold text-cyan-300">0.50 (Underdamped)</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-slate-400">Konstanta Waktu / ω₀:</span>
+                            <span id="dc-tau-val" class="font-mono text-slate-200">200.0 rad/s</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Panel Parameter Tab 2: Buck Converter -->
+                <div id="controls-buck" class="control-panel hidden bg-lab-panel border border-lab-border rounded-2xl p-5 space-y-4 shadow-lg">
+                    <div class="flex items-center justify-between border-b border-lab-border pb-3">
+                        <h2 class="text-sm font-bold uppercase tracking-wider text-amber-400">Parameter Buck Converter</h2>
+                        <span id="buck-mode-badge" class="text-[11px] font-mono px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">CCM</span>
+                    </div>
+
+                    <!-- Vin -->
+                    <div class="space-y-1.5">
+                        <div class="flex justify-between text-xs">
+                            <label class="text-slate-300 font-medium">Tegangan Input (V<sub>in</sub>)</label>
+                            <div class="flex items-center gap-1 font-mono text-cyan-400">
+                                <input type="number" id="buck-vin-num" value="24" min="5" max="60" step="1" class="w-14 bg-lab-bg border border-lab-border rounded px-1.5 py-0.5 text-right text-xs" oninput="syncParam('buck-vin', this.value)">
+                                <span>V</span>
+                            </div>
+                        </div>
+                        <input type="range" id="buck-vin" min="5" max="60" step="1" value="24" class="w-full" oninput="syncParam('buck-vin', this.value)">
+                    </div>
+
+                    <!-- Duty Cycle D -->
+                    <div class="space-y-1.5">
+                        <div class="flex justify-between text-xs">
+                            <label class="text-slate-300 font-medium">Duty Cycle PWM (D)</label>
+                            <div class="flex items-center gap-1 font-mono text-amber-400">
+                                <input type="number" id="buck-d-num" value="50" min="5" max="95" step="1" class="w-14 bg-lab-bg border border-lab-border rounded px-1.5 py-0.5 text-right text-xs" oninput="syncParam('buck-d', this.value)">
+                                <span>%</span>
+                            </div>
+                        </div>
+                        <input type="range" id="buck-d" min="5" max="95" step="1" value="50" class="w-full amber-slider" oninput="syncParam('buck-d', this.value)">
+                    </div>
+
+                    <!-- Frekuensi Switching -->
+                    <div class="space-y-1.5">
+                        <div class="flex justify-between text-xs">
+                            <label class="text-slate-300 font-medium">Frekuensi Switching (f<sub>sw</sub>)</label>
+                            <div class="flex items-center gap-1 font-mono text-emerald-400">
+                                <input type="number" id="buck-f-num" value="25" min="5" max="100" step="5" class="w-14 bg-lab-bg border border-lab-border rounded px-1.5 py-0.5 text-right text-xs" oninput="syncParam('buck-f', this.value)">
+                                <span>kHz</span>
+                            </div>
+                        </div>
+                        <input type="range" id="buck-f" min="5" max="100" step="5" value="25" class="w-full emerald-slider" oninput="syncParam('buck-f', this.value)">
+                    </div>
+
+                    <!-- Induktor L -->
+                    <div class="space-y-1.5">
+                        <div class="flex justify-between text-xs">
+                            <label class="text-slate-300 font-medium">Induktor Utama (L)</label>
+                            <div class="flex items-center gap-1 font-mono text-cyan-400">
+                                <input type="number" id="buck-l-num" value="150" min="20" max="1000" step="10" class="w-16 bg-lab-bg border border-lab-border rounded px-1.5 py-0.5 text-right text-xs" oninput="syncParam('buck-l', this.value)">
+                                <span>µH</span>
+                            </div>
+                        </div>
+                        <input type="range" id="buck-l" min="20" max="1000" step="10" value="150" class="w-full" oninput="syncParam('buck-l', this.value)">
+                    </div>
+
+                    <!-- Kapasitor C -->
+                    <div class="space-y-1.5">
+                        <div class="flex justify-between text-xs">
+                            <label class="text-slate-300 font-medium">Kapasitor Filter (C)</label>
+                            <div class="flex items-center gap-1 font-mono text-cyan-400">
+                                <input type="number" id="buck-c-num" value="100" min="10" max="500" step="10" class="w-16 bg-lab-bg border border-lab-border rounded px-1.5 py-0.5 text-right text-xs" oninput="syncParam('buck-c', this.value)">
+                                <span>µF</span>
+                            </div>
+                        </div>
+                        <input type="range" id="buck-c" min="10" max="500" step="10" value="100" class="w-full" oninput="syncParam('buck-c', this.value)">
+                    </div>
+
+                    <!-- Beban R -->
+                    <div class="space-y-1.5">
+                        <div class="flex justify-between text-xs">
+                            <label class="text-slate-300 font-medium">Resistansi Beban (R<sub>load</sub>)</label>
+                            <div class="flex items-center gap-1 font-mono text-amber-400">
+                                <input type="number" id="buck-r-num" value="10" min="2" max="100" step="1" class="w-14 bg-lab-bg border border-lab-border rounded px-1.5 py-0.5 text-right text-xs" oninput="syncParam('buck-r', this.value)">
+                                <span>Ω</span>
+                            </div>
+                        </div>
+                        <input type="range" id="buck-r" min="2" max="100" step="1" value="10" class="w-full amber-slider" oninput="syncParam('buck-r', this.value)">
+                    </div>
+
+                    <!-- Ringkasan Teori Buck -->
+                    <div class="bg-lab-bg border border-lab-border rounded-xl p-3 space-y-1.5 text-xs">
+                        <div class="flex justify-between">
+                            <span class="text-slate-400">V<sub>out</sub> Ideal (D × V<sub>in</sub>):</span>
+                            <span id="buck-videal" class="font-mono font-semibold text-cyan-300">12.00 V</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-slate-400">Ripple Arus (ΔI<sub>L</sub>):</span>
+                            <span id="buck-ripple-i" class="font-mono text-amber-300">1.60 A</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Panel Parameter Tab 3: Sistem Kendali PID -->
+                <div id="controls-pid" class="control-panel hidden bg-lab-panel border border-lab-border rounded-2xl p-5 space-y-4 shadow-lg">
+                    <div class="flex items-center justify-between border-b border-lab-border pb-3">
+                        <h2 class="text-sm font-bold uppercase tracking-wider text-emerald-400">Parameter Kontroler PID</h2>
+                        <span class="text-[11px] font-mono text-slate-400">Plant Orde-2</span>
+                    </div>
+
+                    <!-- Setpoint -->
+                    <div class="space-y-1.5">
+                        <div class="flex justify-between text-xs">
+                            <label class="text-slate-300 font-medium">Setpoint Target (SP)</label>
+                            <div class="flex items-center gap-1 font-mono text-amber-400">
+                                <input type="number" id="pid-sp-num" value="1.0" min="0.2" max="2.0" step="0.1" class="w-14 bg-lab-bg border border-lab-border rounded px-1.5 py-0.5 text-right text-xs" oninput="syncParam('pid-sp', this.value)">
+                                <span>m</span>
+                            </div>
+                        </div>
+                        <input type="range" id="pid-sp" min="0.2" max="2.0" step="0.1" value="1.0" class="w-full amber-slider" oninput="syncParam('pid-sp', this.value)">
+                    </div>
+
+                    <!-- Kp -->
+                    <div class="space-y-1.5">
+                        <div class="flex justify-between text-xs">
+                            <label class="text-slate-300 font-medium">Proportional Gain (K<sub>p</sub>)</label>
+                            <div class="flex items-center gap-1 font-mono text-cyan-400">
+                                <input type="number" id="pid-kp-num" value="18.0" min="0" max="60" step="0.5" class="w-14 bg-lab-bg border border-lab-border rounded px-1.5 py-0.5 text-right text-xs" oninput="syncParam('pid-kp', this.value)">
+                            </div>
+                        </div>
+                        <input type="range" id="pid-kp" min="0" max="60" step="0.5" value="18.0" class="w-full" oninput="syncParam('pid-kp', this.value)">
+                    </div>
+
+                    <!-- Ki -->
+                    <div class="space-y-1.5">
+                        <div class="flex justify-between text-xs">
+                            <label class="text-slate-300 font-medium">Integral Gain (K<sub>i</sub>)</label>
+                            <div class="flex items-center gap-1 font-mono text-emerald-400">
+                                <input type="number" id="pid-ki-num" value="12.0" min="0" max="50" step="0.5" class="w-14 bg-lab-bg border border-lab-border rounded px-1.5 py-0.5 text-right text-xs" oninput="syncParam('pid-ki', this.value)">
+                            </div>
+                        </div>
+                        <input type="range" id="pid-ki" min="0" max="50" step="0.5" value="12.0" class="w-full emerald-slider" oninput="syncParam('pid-ki', this.value)">
+                    </div>
+
+                    <!-- Kd -->
+                    <div class="space-y-1.5">
+                        <div class="flex justify-between text-xs">
+                            <label class="text-slate-300 font-medium">Derivative Gain (K<sub>d</sub>)</label>
+                            <div class="flex items-center gap-1 font-mono text-rose-400">
+                                <input type="number" id="pid-kd-num" value="6.5" min="0" max="30" step="0.5" class="w-14 bg-lab-bg border border-lab-border rounded px-1.5 py-0.5 text-right text-xs" oninput="syncParam('pid-kd', this.value)">
+                            </div>
+                        </div>
+                        <input type="range" id="pid-kd" min="0" max="30" step="0.5" value="6.5" class="w-full" oninput="syncParam('pid-kd', this.value)">
+                    </div>
+
+                    <!-- Plant Mass & Damping -->
+                    <div class="grid grid-cols-2 gap-3 pt-1 border-t border-lab-border">
+                        <div class="space-y-1">
+                            <div class="flex justify-between text-[11px]">
+                                <span class="text-slate-400">Massa (m)</span>
+                                <span id="pid-m-disp" class="font-mono text-slate-200">1.0 kg</span>
+                            </div>
+                            <input type="range" id="pid-m" min="0.5" max="5.0" step="0.5" value="1.0" class="w-full" oninput="syncParam('pid-m', this.value)">
+                        </div>
+                        <div class="space-y-1">
+                            <div class="flex justify-between text-[11px]">
+                                <span class="text-slate-400">Redaman (b)</span>
+                                <span id="pid-b-disp" class="font-mono text-slate-200">1.5 Ns/m</span>
+                            </div>
+                            <input type="range" id="pid-b" min="0.2" max="10.0" step="0.2" value="1.5" class="w-full" oninput="syncParam('pid-b', this.value)">
+                        </div>
+                    </div>
+
+                    <!-- Metrik Performa Step Response -->
+                    <div class="bg-lab-bg border border-lab-border rounded-xl p-3 grid grid-cols-2 gap-2 text-xs">
+                        <div>
+                            <span class="text-slate-400 block text-[10px]">Rise Time (10-90%)</span>
+                            <span id="metric-tr" class="font-mono font-semibold text-cyan-400">0.42 s</span>
+                        </div>
+                        <div>
+                            <span class="text-slate-400 block text-[10px]">Overshoot (%OS)</span>
+                            <span id="metric-os" class="font-mono font-semibold text-amber-400">8.4 %</span>
+                        </div>
+                        <div>
+                            <span class="text-slate-400 block text-[10px]">Settling Time (2%)</span>
+                            <span id="metric-ts" class="font-mono font-semibold text-emerald-400">1.35 s</span>
+                        </div>
+                        <div>
+                            <span class="text-slate-400 block text-[10px]">Steady-State Error</span>
+                            <span id="metric-ess" class="font-mono font-semibold text-slate-200">0.000</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- KOLOM KANAN: Diagram Skematik Animasi & Osiloskop Real-Time -->
+            <div class="lg:col-span-8 space-y-5">
+
+                <!-- Kartu 1: Diagram Skematik / Sistem Animasi -->
+                <div class="bg-lab-panel border border-lab-border rounded-2xl p-4 shadow-lg">
+                    <div class="flex items-center justify-between mb-2">
+                        <div class="flex items-center gap-2">
+                            <span class="w-2 h-2 rounded-full bg-cyan-400"></span>
+                            <h3 id="schematic-title" class="text-xs sm:text-sm font-semibold text-slate-200">Diagram Skematik & Aliran Arus Real-Time</h3>
+                        </div>
+                        <span id="schematic-subtitle" class="text-[11px] font-mono text-slate-400">Animasi Muatan & Medan</span>
+                    </div>
+                    <div class="relative w-full h-48 sm:h-56 bg-lab-bg rounded-xl border border-lab-border overflow-hidden">
+                        <canvas id="schematic-canvas" class="w-full h-full block"></canvas>
+                    </div>
+                </div>
+
+                <!-- Kartu 2: Osiloskop Digital Multi-Channel -->
+                <div class="bg-lab-panel border border-lab-border rounded-2xl p-4 shadow-lg">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                        <div class="flex items-center gap-2">
+                            <span class="px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300 font-mono text-[11px] font-bold border border-cyan-500/30">DSO-2026</span>
+                            <h3 id="scope-title" class="text-xs sm:text-sm font-semibold text-slate-200">Osiloskop Respons Transien</h3>
+                        </div>
+                        <!-- Legenda Dinamis & Pembacaan Instan -->
+                        <div id="scope-legend" class="flex flex-wrap items-center gap-3 text-xs font-mono">
+                            <!-- Diisi via JS -->
+                        </div>
+                    </div>
+
+                    <div class="relative w-full h-64 sm:h-72 bg-[#060911] rounded-xl border border-lab-border scope-glow overflow-hidden">
+                        <canvas id="scope-canvas" class="w-full h-full block"></canvas>
+                    </div>
+
+                    <!-- Bar Pembacaan Numerik Real-Time di bawah Osiloskop -->
+                    <div id="live-readouts" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mt-3">
+                        <!-- Diisi via JS -->
+                    </div>
+                </div>
+
+            </div>
+        </div>
+
+        <!-- Bagian Teori & Persamaan Matematis -->
+        <section class="bg-lab-panel border border-lab-border rounded-2xl p-5 shadow-lg">
+            <div class="flex items-center gap-2 mb-3">
+                <svg class="w-5 h-5 text-cyan-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" /></svg>
+                <h2 class="text-sm sm:text-base font-bold text-white">Landasan Teori & Model Matematis</h2>
+            </div>
+            <div id="theory-content" class="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs sm:text-sm text-slate-300 leading-relaxed">
+                <!-- Konten teori diperbarui sesuai tab aktif -->
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="border-t border-lab-border py-4 px-6 text-center text-xs text-slate-500">
+        LabSim Elektro — Simulasi Numerik Runge-Kutta & Euler Real-Time untuk Pembelajaran Teknik Elektro & Kendali.
+    </footer>
+
+    <script>
+        // ============================================================================
+        // STATE & KONFIGURASI GLOBAL SIMULASI
+        // ============================================================================
+        let activeTab = 'dc'; // 'dc' | 'buck' | 'pid'
+        let isRunning = true;
+        let lastFrameTime = performance.now();
+        let simTime = 0;
+
+        // State Tab 1: Rangkaian DC (RC / RLC Seri)
+        const dcState = {
+            topology: 'RLC', // 'RLC' atau 'RC'
+            Vs: 12,          // Volt
+            R: 10,           // Ohm
+            L: 0.050,        // Henry (50 mH)
+            C: 0.0005,       // Farad (500 uF)
+            switchClosed: true,
+            vc: 0,           // Tegangan kapasitor (V)
+            il: 0,           // Arus rangkaian (A)
+            history: [],     // Array {t, vc, il, vs}
+            maxPoints: 350,
+            particlePhase: 0
+        };
+
+        // State Tab 2: Buck Converter
+        const buckState = {
+            Vin: 24,         // Volt
+            D: 0.50,         // Duty cycle (0.05 - 0.95)
+            fsw: 25000,      // Hz (25 kHz)
+            L: 0.000150,     // Henry (150 uH)
+            C: 0.000100,     // Farad (100 uF)
+            R: 10,           // Ohm
+            iL: 0,           // Arus induktor (A)
+            vOut: 0,         // Tegangan output (V)
+            pwmHigh: true,
+            cyclePhase: 0,   // Fase dalam 1 periode switching [0..1]
+            history: [],     // Array {t, pwm, iL, vOut}
+            maxPoints: 350,
+            loadStepActive: false
+        };
+
+        // State Tab 3: Sistem Kendali PID Orde-2 (Massa-Pegas-Peredam / Posisi)
+        const pidState = {
+            sp: 1.0,         // Setpoint target
+            Kp: 18.0,
+            Ki: 12.0,
+            Kd: 6.5,
+            m: 1.0,          // Massa (kg)
+            b: 1.5,          // Koefisien redaman (Ns/m)
+            y: 0,            // Posisi aktual
+            v: 0,            // Kecepatan aktual
+            integral: 0,
+            prevError: 0,
+            disturbance: 0,  // Gaya gangguan sesaat
+            history: [],     // Array {t, sp, y, u}
+            maxPoints: 350,
+            stepStartTime: 0,
+            stepInitialY: 0,
+            metrics: { tr: '-', os: '-', ts: '-', ess: '0.000' }
+        };
+
+        // Preset Skenario untuk tiap Tab
+        const PRESETS = {
+            dc: [
+                {
+                    name: 'Underdamped (Berosilasi)',
+                    apply: () => {
+                        document.getElementById('dc-topology').value = 'RLC';
+                        changeDcTopology(false);
+                        setParamValues('dc', { v: 12, r: 4, l: 100, c: 500 });
+                        resetSimulation();
+                    }
+                },
+                {
+                    name: 'Critically Damped (Kritis)',
+                    apply: () => {
+                        document.getElementById('dc-topology').value = 'RLC';
+                        changeDcTopology(false);
+                        // Zeta = 1 => R = 2 * sqrt(L/C) = 2 * sqrt(0.1 / 0.0004) = 31.6 Ohm
+                        setParamValues('dc', { v: 15, r: 32, l: 100, c: 400 });
+                        resetSimulation();
+                    }
+                },
+                {
+                    name: 'Overdamped (Lambat)',
+                    apply: () => {
+                        document.getElementById('dc-topology').value = 'RLC';
+                        changeDcTopology(false);
+                        setParamValues('dc', { v: 12, r: 80, l: 50, c: 500 });
+                        resetSimulation();
+                    }
+                },
+                {
+                    name: 'RC Orde-1 Standar',
+                    apply: () => {
+                        document.getElementById('dc-topology').value = 'RC';
+                        changeDcTopology(false);
+                        setParamValues('dc', { v: 10, r: 50, l: 50, c: 2000 });
+                        resetSimulation();
+                    }
+                }
+            ],
+            buck: [
+                {
+                    name: 'CCM Standar (24V → 12V)',
+                    apply: () => {
+                        setParamValues('buck', { vin: 24, d: 50, f: 25, l: 150, c: 100, r: 10 });
+                        resetSimulation();
+                    }
+                },
+                {
+                    name: 'DCM (Arus Terputus)',
+                    apply: () => {
+                        setParamValues('buck', { vin: 24, d: 30, f: 15, l: 30, c: 80, r: 45 });
+                        resetSimulation();
+                    }
+                },
+                {
+                    name: 'High Ripple (L & C Kecil)',
+                    apply: () => {
+                        setParamValues('buck', { vin: 36, d: 40, f: 10, l: 40, c: 20, r: 8 });
+                        resetSimulation();
+                    }
+                }
+            ],
+            pid: [
+                {
+                    name: 'Respons Optimal (PID)',
+                    apply: () => {
+                        setParamValues('pid', { sp: 1.0, kp: 18.0, ki: 12.0, kd: 6.5, m: 1.0, b: 1.5 });
+                        resetSimulation();
+                    }
+                },
+                {
+                    name: 'Hanya P (Steady-State Error)',
+                    apply: () => {
+                        setParamValues('pid', { sp: 1.2, kp: 10.0, ki: 0, kd: 0, m: 1.0, b: 2.0 });
+                        resetSimulation();
+                    }
+                },
+                {
+                    name: 'Agresif / Overshoot Tinggi',
+                    apply: () => {
+                        setParamValues('pid', { sp: 1.0, kp: 42.0, ki: 25.0, kd: 1.5, m: 1.5, b: 0.8 });
+                        resetSimulation();
+                    }
+                },
+                {
+                    name: 'Overdamped Halus',
+                    apply: () => {
+                        setParamValues('pid', { sp: 1.0, kp: 12.0, ki: 4.0, kd: 12.0, m: 1.0, b: 3.0 });
+                        resetSimulation();
+                    }
+                }
+            ]
+        };
+
+        // Konten Teori dalam Bahasa Indonesia
+        const THEORY_HTML = {
+            dc: `
+                <div class="bg-lab-bg p-3.5 rounded-xl border border-lab-border">
+                    <h4 class="font-semibold text-cyan-400 mb-1">1. Persamaan Diferensial RLC Seri</h4>
+                    <p class="text-slate-400 text-xs mb-2">Berdasarkan Hukum Tegangan Kirchhoff (KVL), jumlah tegangan pada resistor, induktor, dan kapasitor sama dengan tegangan sumber:</p>
+                    <div class="font-mono text-xs bg-lab-panel p-2 rounded border border-lab-border text-cyan-200">
+                        L(d²v<sub>c</sub>/dt²) + R(dv<sub>c</sub>/dt) + v<sub>c</sub>/C = V<sub>s</sub>/C
+                    </div>
+                </div>
+                <div class="bg-lab-bg p-3.5 rounded-xl border border-lab-border">
+                    <h4 class="font-semibold text-amber-400 mb-1">2. Rasio Redaman (ζ) & Frekuensi Alami (ω₀)</h4>
+                    <p class="text-slate-400 text-xs mb-2">Bentuk respons transien ditentukan oleh nilai faktor redaman ζ (zeta):</p>
+                    <div class="font-mono text-xs bg-lab-panel p-2 rounded border border-lab-border text-amber-200">
+                        ω₀ = 1 / √(LC) &nbsp;|&nbsp; ζ = (R / 2)√(C / L)
+                    </div>
+                    <p class="text-slate-400 text-[11px] mt-1.5">• ζ &lt; 1: Underdamped (osilasi)<br>• ζ = 1: Critically Damped (tercepat tanpa overshoot)<br>• ζ &gt; 1: Overdamped (lambat)</p>
+                </div>
+                <div class="bg-lab-bg p-3.5 rounded-xl border border-lab-border">
+                    <h4 class="font-semibold text-emerald-400 mb-1">3. Rangkaian RC Orde-1</h4>
+                    <p class="text-slate-400 text-xs mb-2">Jika induktansi diabaikan (L = 0), tegangan kapasitor mengisi secara eksponensial dengan konstanta waktu τ = R·C:</p>
+                    <div class="font-mono text-xs bg-lab-panel p-2 rounded border border-lab-border text-emerald-200">
+                        v<sub>c</sub>(t) = V<sub>s</sub>(1 - e<sup>-t/RC</sup>)
+                    </div>
+                </div>
+            `,
+            buck: `
+                <div class="bg-lab-bg p-3.5 rounded-xl border border-lab-border">
+                    <h4 class="font-semibold text-amber-400 mb-1">1. Prinsip Step-Down & Duty Cycle</h4>
+                    <p class="text-slate-400 text-xs mb-2">Buck Converter menurunkan tegangan DC dengan mencacah tegangan input melalui MOSFET pada frekuensi tinggi (f<sub>sw</sub>):</p>
+                    <div class="font-mono text-xs bg-lab-panel p-2 rounded border border-lab-border text-amber-200">
+                        V<sub>out</sub> = D · V<sub>in</sub> &nbsp;(dalam mode CCM)
+                    </div>
+                    <p class="text-slate-400 text-[11px] mt-1.5">Di mana D = t<sub>on</sub> / T<sub>sw</sub> adalah rasio waktu sakelar ON.</p>
+                </div>
+                <div class="bg-lab-bg p-3.5 rounded-xl border border-lab-border">
+                    <h4 class="font-semibold text-cyan-400 mb-1">2. Dinamika Arus Induktor (Ripple ΔI<sub>L</sub>)</h4>
+                    <p class="text-slate-400 text-xs mb-2">Saat MOSFET ON, arus induktor naik linear; saat OFF, arus mengalir melalui dioda freewheeling:</p>
+                    <div class="font-mono text-xs bg-lab-panel p-2 rounded border border-lab-border text-cyan-200">
+                        ΔI<sub>L</sub> = [V<sub>out</sub> · (1 - D)] / (f<sub>sw</sub> · L)
+                    </div>
+                </div>
+                <div class="bg-lab-bg p-3.5 rounded-xl border border-lab-border">
+                    <h4 class="font-semibold text-emerald-400 mb-1">3. Mode CCM vs DCM</h4>
+                    <p class="text-slate-400 text-xs mb-2">Jika beban R terlalu besar atau induktor L terlalu kecil, arus induktor menyentuh nol sebelum siklus berakhir:</p>
+                    <div class="font-mono text-xs bg-lab-panel p-2 rounded border border-lab-border text-emerald-200">
+                        I<sub>L,avg</sub> &lt; ΔI<sub>L</sub> / 2 &nbsp;⇒&nbsp; DCM
+                    </div>
+                    <p class="text-slate-400 text-[11px] mt-1.5">Pada mode DCM, V<sub>out</sub> naik melebihi D·V<sub>in</sub>.</p>
+                </div>
+            `,
+            pid: `
+                <div class="bg-lab-bg p-3.5 rounded-xl border border-lab-border">
+                    <h4 class="font-semibold text-emerald-400 mb-1">1. Hukum Kendali PID Kontinu</h4>
+                    <p class="text-slate-400 text-xs mb-2">Kontroler menghitung sinyal aktuasi u(t) berdasarkan galat e(t) = SP - y(t):</p>
+                    <div class="font-mono text-xs bg-lab-panel p-2 rounded border border-lab-border text-emerald-200">
+                        u(t) = K<sub>p</sub>e(t) + K<sub>i</sub>∫e(τ)dτ + K<sub>d</sub>(de/dt)
+                    </div>
+                </div>
+                <div class="bg-lab-bg p-3.5 rounded-xl border border-lab-border">
+                    <h4 class="font-semibold text-cyan-400 mb-1">2. Peran Setiap Parameter Gain</h4>
+                    <p class="text-slate-400 text-xs">
+                        • <strong class="text-cyan-300">K<sub>p</sub> (Proportional):</strong> Mempercepat respons awal, namun terlalu besar memicu osilasi.<br>
+                        • <strong class="text-emerald-300">K<sub>i</sub> (Integral):</strong> Menghilangkan <em>steady-state error</em> akibat beban/gesekan.<br>
+                        • <strong class="text-rose-300">K<sub>d</sub> (Derivative):</strong> Meredam laju perubahan error dan mengurangi <em>overshoot</em>.
+                    </p>
+                </div>
+                <div class="bg-lab-bg p-3.5 rounded-xl border border-lab-border">
+                    <h4 class="font-semibold text-amber-400 mb-1">3. Dinamika Plant Orde-2</h4>
+                    <p class="text-slate-400 text-xs mb-2">Objek mekanik/aktuator dimodelkan dengan inersia massa (m) dan koefisien redaman viskos (b):</p>
+                    <div class="font-mono text-xs bg-lab-panel p-2 rounded border border-lab-border text-amber-200">
+                        m·(d²y/dt²) + b·(dy/dt) = u(t) + F<sub>dist</sub>
+                    </div>
+                </div>
+            `
+        };
+
+        // ============================================================================
+        // INISIALISASI & NAVIGASI TAB
+        // ============================================================================
+        window.addEventListener('DOMContentLoaded', () => {
+            switchTab('dc');
+            setupCanvasResize();
+            requestAnimationFrame(mainLoop);
+        });
+
+        function switchTab(tab) {
+            activeTab = tab;
+
+            // Update styling tombol tab
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.className = 'tab-btn flex-1 sm:flex-none px-4 py-2 rounded-lg text-xs sm:text-sm font-medium text-slate-400 hover:text-slate-200 transition-all flex items-center justify-center gap-2 border border-transparent';
+            });
+
+            const activeBtn = document.getElementById(`tab-btn-${tab}`);
+            if (tab === 'dc') {
+                activeBtn.className = 'tab-btn flex-1 sm:flex-none px-4 py-2 rounded-lg text-xs sm:text-sm font-medium transition-all flex items-center justify-center gap-2 bg-cyan-500/15 text-cyan-300 border border-cyan-500/40 shadow-sm';
+                document.getElementById('label-trigger').textContent = 'Toggle Sakelar (ON/OFF)';
+                document.getElementById('schematic-title').textContent = 'Diagram Skematik Rangkaian DC Seri & Aliran Muatan';
+                document.getElementById('scope-title').textContent = 'Osiloskop Respons Transien Tegangan & Arus';
+            } else if (tab === 'buck') {
+                activeBtn.className = 'tab-btn flex-1 sm:flex-none px-4 py-2 rounded-lg text-xs sm:text-sm font-medium transition-all flex items-center justify-center gap-2 bg-amber-500/15 text-amber-300 border border-amber-500/40 shadow-sm';
+                document.getElementById('label-trigger').textContent = 'Uji Lonjakan Beban (Load Step)';
+                document.getElementById('schematic-title').textContent = 'Topologi DC-DC Buck Converter & Animasi Switching';
+                document.getElementById('scope-title').textContent = 'Osiloskop Sinyal PWM, Arus Induktor & Tegangan Output';
+            } else if (tab === 'pid') {
+                activeBtn.className = 'tab-btn flex-1 sm:flex-none px-4 py-2 rounded-lg text-xs sm:text-sm font-medium transition-all flex items-center justify-center gap-2 bg-emerald-500/15 text-emerald-300 border border-emerald-500/40 shadow-sm';
+                document.getElementById('label-trigger').textContent = 'Beri Gangguan Impuls (Disturbance)';
+                document.getElementById('schematic-title').textContent = 'Diagram Blok Loop Tertutup & Simulasi Aktuator Fisik';
+                document.getElementById('scope-title').textContent = 'Osiloskop Step Response & Sinyal Kendali';
+            }
+
+            // Tampilkan panel kontrol yang sesuai
+            document.querySelectorAll('.control-panel').forEach(p => p.classList.add('hidden'));
+            document.getElementById(`controls-${tab}`).classList.remove('hidden');
+
+            // Render Preset Buttons
+            const presetContainer = document.getElementById('preset-container');
+            presetContainer.innerHTML = '';
+            PRESETS[tab].forEach(preset => {
+                const btn = document.createElement('button');
+                btn.textContent = preset.name;
+                btn.className = 'px-2.5 py-1 rounded-lg bg-lab-card hover:bg-slate-700 text-slate-300 border border-lab-border text-[11px] font-medium transition';
+                btn.onclick = preset.apply;
+                presetContainer.appendChild(btn);
+            });
+
+            // Render Teori
+            document.getElementById('theory-content').innerHTML = THEORY_HTML[tab];
+
+            // Sinkronisasi parameter & reset jika history kosong
+            updateCalculatedInfo();
+            if ((tab === 'dc' && dcState.history.length === 0) ||
+                (tab === 'buck' && buckState.history.length === 0) ||
+                (tab === 'pid' && pidState.history.length === 0)) {
+                resetSimulation();
+            }
+        }
+
+        // ============================================================================
+        // SINKRONISASI SLIDER & INPUT PARAMETER
+        // ============================================================================
+        function syncParam(id, rawVal) {
+            const val = parseFloat(rawVal);
+            if (isNaN(val)) return;
+
+            const slider = document.getElementById(id);
+            const numInput = document.getElementById(`${id}-num`);
+            if (slider) slider.value = val;
+            if (numInput) numInput.value = val;
+
+            // Update State berdasarkan ID
+            if (id === 'dc-v') dcState.Vs = val;
+            if (id === 'dc-r') dcState.R = val;
+            if (id === 'dc-l') dcState.L = val / 1000;       // mH -> H
+            if (id === 'dc-c') dcState.C = val / 1000000;    // uF -> F
+
+            if (id === 'buck-vin') buckState.Vin = val;
+            if (id === 'buck-d') buckState.D = val / 100;
+            if (id === 'buck-f') buckState.fsw = val * 1000; // kHz -> Hz
+            if (id === 'buck-l') buckState.L = val / 1000000;// uH -> H
+            if (id === 'buck-c') buckState.C = val / 1000000;// uF -> F
+            if (id === 'buck-r') buckState.R = val;
+
+            if (id === 'pid-sp') {
+                pidState.sp = val;
+                pidState.stepStartTime = simTime;
+                pidState.stepInitialY = pidState.y;
+            }
+            if (id === 'pid-kp') pidState.Kp = val;
+            if (id === 'pid-ki') pidState.Ki = val;
+            if (id === 'pid-kd') pidState.Kd = val;
+            if (id === 'pid-m') {
+                pidState.m = val;
+                document.getElementById('pid-m-disp').textContent = `${val.toFixed(1)} kg`;
+            }
+            if (id === 'pid-b') {
+                pidState.b = val;
+                document.getElementById('pid-b-disp').textContent = `${val.toFixed(1)} Ns/m`;
+            }
+
+            updateCalculatedInfo();
+        }
+
+        function setParamValues(prefix, map) {
+            Object.entries(map).forEach(([key, val]) => {
+                syncParam(`${prefix}-${key}`, val);
+            });
+        }
+
+        function changeDcTopology(shouldReset = true) {
+            const topo = document.getElementById('dc-topology').value;
+            dcState.topology = topo;
+            const lGroup = document.getElementById('dc-l-group');
+            const dampingInfo = document.getElementById('dc-damping-info');
+
+            if (topo === 'RC') {
+                lGroup.classList.add('opacity-40', 'pointer-events-none');
+                dampingInfo.classList.add('hidden');
+            } else {
+                lGroup.classList.remove('opacity-40', 'pointer-events-none');
+                dampingInfo.classList.remove('hidden');
+            }
+            updateCalculatedInfo();
+            if (shouldReset) resetSimulation();
+        }
+
+        function updateCalculatedInfo() {
+            // Update info Tab DC
+            if (dcState.topology === 'RLC') {
+                const w0 = 1 / Math.sqrt(dcState.L * dcState.C);
+                const zeta = (dcState.R / 2) * Math.sqrt(dcState.C / dcState.L);
+                let label = 'Underdamped';
+                let colorClass = 'text-cyan-300';
+                if (Math.abs(zeta - 1) < 0.05) {
+                    label = 'Critically Damped';
+                    colorClass = 'text-emerald-400';
+                } else if (zeta > 1) {
+                    label = 'Overdamped';
+                    colorClass = 'text-amber-400';
+                }
+                const zetaEl = document.getElementById('dc-zeta-val');
+                zetaEl.textContent = `${zeta.toFixed(2)} (${label})`;
+                zetaEl.className = `font-mono font-semibold ${colorClass}`;
+                document.getElementById('dc-tau-val').textContent = `ω₀ = ${w0.toFixed(1)} rad/s`;
+            } else {
+                const tau = dcState.R * dcState.C;
+                document.getElementById('dc-tau-val').textContent = `τ = ${(tau * 1000).toFixed(1)} ms`;
+            }
+
+            // Update info Tab Buck
+            const vIdeal = buckState.D * buckState.Vin;
+            const deltaIL = (vIdeal * (1 - buckState.D)) / (buckState.fsw * buckState.L);
+            const iOutAvg = vIdeal / buckState.R;
+            const isDCM = iOutAvg < (deltaIL / 2);
+
+            document.getElementById('buck-videal').textContent = `${vIdeal.toFixed(2)} V`;
+            document.getElementById('buck-ripple-i').textContent = `${deltaIL.toFixed(2)} A`;
+            const badge = document.getElementById('buck-mode-badge');
+            if (isDCM) {
+                badge.textContent = 'DCM (Discontinuous)';
+                badge.className = 'text-[11px] font-mono px-2 py-0.5 rounded bg-amber-500/15 text-amber-400 border border-amber-500/30';
+            } else {
+                badge.textContent = 'CCM (Continuous)';
+                badge.className = 'text-[11px] font-mono px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30';
+            }
+        }
+
+        // ============================================================================
+        // KONTROL PLAY/PAUSE, RESET, & TRIGGER
+        // ============================================================================
+        function togglePlayPause() {
+            isRunning = !isRunning;
+            const iconPause = document.getElementById('icon-pause');
+            const iconPlay = document.getElementById('icon-play');
+            const label = document.getElementById('label-play-pause');
+
+            if (isRunning) {
+                iconPause.classList.remove('hidden');
+                iconPlay.classList.add('hidden');
+                label.textContent = 'Jeda (Pause)';
+                lastFrameTime = performance.now();
+            } else {
+                iconPause.classList.add('hidden');
+                iconPlay.classList.remove('hidden');
+                label.textContent = 'Lanjutkan (Play)';
+            }
+        }
+
+        function resetSimulation() {
+            simTime = 0;
+
+            if (activeTab === 'dc') {
+                dcState.vc = 0;
+                dcState.il = 0;
+                dcState.switchClosed = true;
+                dcState.history = [];
+                updateDcSwitchUI();
+            } else if (activeTab === 'buck') {
+                buckState.iL = 0;
+                buckState.vOut = 0;
+                buckState.cyclePhase = 0;
+                buckState.loadStepActive = false;
+                buckState.history = [];
+            } else if (activeTab === 'pid') {
+                pidState.y = 0;
+                pidState.v = 0;
+                pidState.integral = 0;
+                pidState.prevError = pidState.sp;
+                pidState.disturbance = 0;
+                pidState.history = [];
+                pidState.stepStartTime = 0;
+                pidState.stepInitialY = 0;
+                pidState.metrics = { tr: '-', os: '-', ts: '-', ess: '-' };
+                updatePidMetricsUI();
+            }
+        }
+
+        function triggerAction() {
+            if (activeTab === 'dc') {
+                dcState.switchClosed = !dcState.switchClosed;
+                updateDcSwitchUI();
+            } else if (activeTab === 'buck') {
+                // Toggle lonjakan beban (memperkecil R menjadi setengahnya sementara)
+                buckState.loadStepActive = !buckState.loadStepActive;
+                const currentR = parseFloat(document.getElementById('buck-r').value);
+                if (buckState.loadStepActive) {
+                    buckState.R = Math.max(2, currentR * 0.4);
+                } else {
+                    buckState.R = currentR;
+                }
+                updateCalculatedInfo();
+            } else if (activeTab === 'pid') {
+                // Beri impuls gaya gangguan eksternal pada plant
+                pidState.disturbance = (pidState.y >= pidState.sp * 0.8) ? -14.0 : 14.0;
+            }
+        }
+
+        function updateDcSwitchUI() {
+            const el = document.getElementById('dc-switch-status');
+            if (dcState.switchClosed) {
+                el.textContent = 'TERTUTUP (Charging)';
+                el.className = 'font-mono font-semibold text-emerald-400';
+            } else {
+                el.textContent = 'TERBUKA (Discharging)';
+                el.className = 'font-mono font-semibold text-amber-400';
+            }
+        }
+
+        // ============================================================================
+        // SOLVER NUMERIK REAL-TIME (PHYSICS ENGINE)
+        // ============================================================================
+        function stepPhysics(realDt) {
+            // Batasi dt maksimum agar tetap stabil saat perpindahan tab browser
+            const dt = Math.min(realDt, 0.04);
+
+            if (activeTab === 'dc') {
+                stepDcPhysics(dt);
+            } else if (activeTab === 'buck') {
+                stepBuckPhysics(dt);
+            } else if (activeTab === 'pid') {
+                stepPidPhysics(dt);
+            }
+        }
+
+        // 1. Solver Rangkaian DC (Sub-stepping RK4 / Euler Semi-Implisit)
+        function stepDcPhysics(dt) {
+            const subSteps = 60;
+            const h = dt / subSteps;
+            const Vsrc = dcState.switchClosed ? dcState.Vs : 0;
+
+            for (let i = 0; i < subSteps; i++) {
+                if (dcState.topology === 'RC') {
+                    // RC Seri: C * dVc/dt = (Vsrc - Vc) / R
+                    // Jika sakelar terbuka, kapasitor melepas muatan melalui resistor R
+                    const current = (Vsrc - dcState.vc) / dcState.R;
+                    dcState.il = current;
+                    dcState.vc += (current / dcState.C) * h;
+                } else {
+                    // RLC Seri:
+                    // dIl/dt = (Vsrc - R*Il - Vc) / L
+                    // dVc/dt = Il / C
+                    const didt = (Vsrc - dcState.R * dcState.il - dcState.vc) / dcState.L;
+                    dcState.il += didt * h;
+                    const dvdt = dcState.il / dcState.C;
+                    dcState.vc += dvdt * h;
+                }
+            }
+
+            simTime += dt;
+            dcState.particlePhase = (dcState.particlePhase + dcState.il * dt * 18) % 100;
+
+            dcState.history.push({
+                t: simTime,
+                vc: dcState.vc,
+                il: dcState.il,
+                vs: Vsrc
+            });
+            if (dcState.history.length > dcState.maxPoints) {
+                dcState.history.shift();
+            }
+        }
+
+        // 2. Solver DC-DC Buck Converter (Time-scaled agar ripple terlihat jelas di osiloskop)
+        function stepBuckPhysics(dt) {
+            // Skala waktu visual: 1 detik nyata = beberapa milidetik rangkaian switching
+            // supaya bentuk gelombang segitiga arus induktor (CCM/DCM) tampak jelas
+            const visualCyclesPerSec = 5.5; // 5.5 siklus PWM per detik layar agar mata bisa melihat switching
+            const T_actual = 1 / buckState.fsw;
+            const subSteps = 80;
+            const dPhase = (visualCyclesPerSec * dt) / subSteps;
+            const h_actual = T_actual / subSteps;
+
+            for (let i = 0; i < subSteps; i++) {
+                buckState.cyclePhase += dPhase;
+                if (buckState.cyclePhase >= 1.0) {
+                    buckState.cyclePhase -= 1.0;
+                }
+
+                const swOn = buckState.cyclePhase < buckState.D;
+                buckState.pwmHigh = swOn;
+
+                let diL_dt = 0;
+                if (swOn) {
+                    // MOSFET ON, Dioda Reverse-Biased
+                    diL_dt = (buckState.Vin - buckState.vOut) / buckState.L;
+                } else {
+                    // MOSFET OFF, Dioda Freewheeling
+                    if (buckState.iL > 0) {
+                        diL_dt = (-buckState.vOut) / buckState.L;
+                    } else {
+                        // DCM: Arus induktor tertahan di 0 oleh dioda
+                        diL_dt = 0;
+                        buckState.iL = 0;
+                    }
+                }
+
+                buckState.iL += diL_dt * h_actual;
+                if (buckState.iL < 0) buckState.iL = 0;
+
+                // Kapasitor & Beban: C * dVout/dt = iL - Vout/R
+                const iLoad = buckState.vOut / buckState.R;
+                const dvOut_dt = (buckState.iL - iLoad) / buckState.C;
+                buckState.vOut += dvOut_dt * h_actual;
+                if (buckState.vOut < 0) buckState.vOut = 0;
+            }
+
+            simTime += dt;
+            buckState.history.push({
+                t: simTime,
+                pwm: buckState.pwmHigh ? 1 : 0,
+                iL: buckState.iL,
+                vOut: buckState.vOut
+            });
+            if (buckState.history.length > buckState.maxPoints) {
+                buckState.history.shift();
+            }
+        }
+
+        // 3. Solver Sistem Kendali PID Orde-2
+        function stepPidPhysics(dt) {
+            const subSteps = 30;
+            const h = dt / subSteps;
+            let controlSignal = 0;
+
+            for (let i = 0; i < subSteps; i++) {
+                const error = pidState.sp - pidState.y;
+                pidState.integral += error * h;
+                // Anti-windup clamping
+                pidState.integral = Math.max(-50, Math.min(50, pidState.integral));
+
+                const derivative = (error - pidState.prevError) / h;
+                pidState.prevError = error;
+
+                // Sinyal kendali u(t)
+                let u = (pidState.Kp * error) + (pidState.Ki * pidState.integral) + (pidState.Kd * derivative);
+                // Saturasi aktuator realistis [-60N .. +60N]
+                u = Math.max(-60, Math.min(60, u));
+                controlSignal = u;
+
+                // Plant Orde-2: m * a + b * v = u + F_disturbance
+                const accel = (u + pidState.disturbance - pidState.b * pidState.v) / pidState.m;
+                pidState.v += accel * h;
+                pidState.y += pidState.v * h;
+
+                // Peluruhan gaya gangguan impuls secara eksponensial
+                pidState.disturbance *= Math.exp(-8 * h);
+            }
+
+            simTime += dt;
+            pidState.history.push({
+                t: simTime,
+                sp: pidState.sp,
+                y: pidState.y,
+                u: controlSignal
+            });
+            if (pidState.history.length > pidState.maxPoints) {
+                pidState.history.shift();
+            }
+
+            computePidMetrics();
+        }
+
+        function computePidMetrics() {
+            const hist = pidState.history;
+            if (hist.length < 15) return;
+
+            const sp = pidState.sp;
+            const y0 = pidState.stepInitialY;
+            const deltaSp = sp - y0;
+            if (Math.abs(deltaSp) < 0.05) return;
+
+            let t10 = null, t90 = null;
+            let maxPeak = -Infinity;
+            let settlingTime = null;
+
+            for (let i = 0; i < hist.length; i++) {
+                const pt = hist[i];
+                if (pt.t < pidState.stepStartTime) continue;
+                const relT = pt.t - pidState.stepStartTime;
+                const normY = (pt.y - y0) / deltaSp;
+
+                if (t10 === null && normY >= 0.1) t10 = relT;
+                if (t90 === null && normY >= 0.9) t90 = relT;
+                if (normY > maxPeak) maxPeak = normY;
+
+                // Cek apakah berada dalam pita ±2% dari SP
+                if (Math.abs(pt.y - sp) > 0.02 * Math.abs(deltaSp)) {
+                    settlingTime = null; // Reset jika keluar pita 2%
+                } else if (settlingTime === null) {
+                    settlingTime = relT;
+                }
+            }
+
+            const tr = (t10 !== null && t90 !== null) ? `${Math.max(0.01, t90 - t10).toFixed(2)} s` : '...';
+            const osVal = maxPeak > 1.0 ? ((maxPeak - 1.0) * 100) : 0;
+            const os = `${osVal.toFixed(1)} %`;
+            const ts = (settlingTime !== null) ? `${settlingTime.toFixed(2)} s` : 'Belum stabil';
+            const ess = Math.abs(sp - pidState.y).toFixed(3);
+
+            pidState.metrics = { tr, os, ts, ess };
+            updatePidMetricsUI();
+        }
+
+        function updatePidMetricsUI() {
+            document.getElementById('metric-tr').textContent = pidState.metrics.tr;
+            document.getElementById('metric-os').textContent = pidState.metrics.os;
+            document.getElementById('metric-ts').textContent = pidState.metrics.ts;
+            document.getElementById('metric-ess').textContent = pidState.metrics.ess;
+        }
+
+        // ============================================================================
+        // RENDERING VISUALISASI SKEMATIK & OSILOSKOP (HTML5 CANVAS)
+        // ============================================================================
+        const schematicCanvas = document.getElementById('schematic-canvas');
+        const scopeCanvas = document.getElementById('scope-canvas');
+        const sCtx = schematicCanvas.getContext('2d');
+        const oCtx = scopeCanvas.getContext('2d');
+
+        function setupCanvasResize() {
+            const resize = () => {
+                [schematicCanvas, scopeCanvas].forEach(canvas => {
+                    const rect = canvas.parentElement.getBoundingClientRect();
+                    const dpr = window.devicePixelRatio || 1;
+                    canvas.width = rect.width * dpr;
+                    canvas.height = rect.height * dpr;
+                    const ctx = canvas.getContext('2d');
+                    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+                });
+            };
+            resize();
+            window.addEventListener('resize', resize);
+        }
+
+        function mainLoop(now) {
+            const realDt = (now - lastFrameTime) / 1000;
+            lastFrameTime = now;
+
+            if (isRunning) {
+                stepPhysics(realDt);
+            }
+
+            renderSchematic();
+            renderScope();
+            updateLiveReadouts();
+
+            requestAnimationFrame(mainLoop);
+        }
+
+        // ----------------------------------------------------------------------------
+        // RENDER DIAGRAM SKEMATIK INTERAKTIF
+        // ----------------------------------------------------------------------------
+        function renderSchematic() {
+            const rect = schematicCanvas.parentElement.getBoundingClientRect();
+            const w = rect.width;
+            const h = rect.height;
+            sCtx.clearRect(0, 0, w, h);
+
+            // Grid latar tipis
+            drawSubtleGrid(sCtx, w, h, 24);
+
+            if (activeTab === 'dc') {
+                drawDcSchematic(sCtx, w, h);
+            } else if (activeTab === 'buck') {
+                drawBuckSchematic(sCtx, w, h);
+            } else if (activeTab === 'pid') {
+                drawPidSchematic(sCtx, w, h);
+            }
+        }
+
+        function drawSubtleGrid(ctx, w, h, step) {
+            ctx.strokeStyle = 'rgba(42, 54, 79, 0.25)';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            for (let x = 0; x < w; x += step) {
+                ctx.moveTo(x, 0);
+                ctx.lineTo(x, h);
+            }
+            for (let y = 0; y < h; y += step) {
+                ctx.moveTo(0, y);
+                ctx.lineTo(w, y);
+            }
+            ctx.stroke();
+        }
+
+        // Skematik 1: Rangkaian DC (RC / RLC)
+        function drawDcSchematic(ctx, w, h) {
+            const padX = Math.max(45, w * 0.14);
+            const padY = Math.max(36, h * 0.22);
+            const left = padX, right = w - padX;
+            const top = padY, bottom = h - padY;
+            const midY = (top + bottom) / 2;
+
+            // Jalur kawat loop utama
+            ctx.strokeStyle = '#475569';
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            // Kiri (Sumber) -> Atas kiri -> Sakelar -> Atas tengah -> Kanan (Kapasitor) -> Bawah -> Kiri
+            ctx.moveTo(left, midY - 22);
+            ctx.lineTo(left, top);
+            ctx.lineTo(left + (right - left) * 0.18, top); // Ke sakelar
+
+            ctx.moveTo(left + (right - left) * 0.30, top); // Dari sakelar
+            ctx.lineTo(right, top);
+            ctx.lineTo(right, midY - 12); // Atas kapasitor
+
+            ctx.moveTo(right, midY + 12); // Bawah kapasitor
+            ctx.lineTo(right, bottom);
+            ctx.lineTo(left, bottom);
+            ctx.lineTo(left, midY + 22);
+            ctx.stroke();
+
+            // Animasi partikel arus (elektron/muatan) jika ada arus
+            if (Math.abs(dcState.il) > 0.005) {
+                const speed = Math.max(-4, Math.min(4, dcState.il * 1.2));
+                const numDots = 14;
+                const perimeter = 2 * ((right - left) + (bottom - top));
+                ctx.fillStyle = dcState.il >= 0 ? '#06b6d4' : '#f59e0b';
+                for (let i = 0; i < numDots; i++) {
+                    let dist = ((i / numDots) * perimeter + dcState.particlePhase * 8) % perimeter;
+                    if (dist < 0) dist += perimeter;
+                    const pt = getLoopPoint(dist, left, top, right, bottom);
+                    ctx.beginPath();
+                    ctx.arc(pt.x, pt.y, 3.2, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            }
+
+            // 1. Sumber Tegangan DC (Kiri)
+            ctx.fillStyle = '#090d16';
+            ctx.beginPath();
+            ctx.arc(left, midY, 22, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = '#06b6d4';
+            ctx.lineWidth = 2.5;
+            ctx.stroke();
+            ctx.fillStyle = '#06b6d4';
+            ctx.font = 'bold 13px JetBrains Mono';
+            ctx.textAlign = 'center';
+            ctx.fillText('+', left, midY - 5);
+            ctx.fillText('−', left, midY + 13);
+            ctx.fillStyle = '#cbd5e1';
+            ctx.font = '11px JetBrains Mono';
+            ctx.textAlign = 'right';
+            ctx.fillText(`${dcState.Vs}V`, left - 28, midY + 4);
+
+            // 2. Sakelar (Atas Kiri)
+            const swX1 = left + (right - left) * 0.18;
+            const swX2 = left + (right - left) * 0.30;
+            ctx.strokeStyle = dcState.switchClosed ? '#10b981' : '#f59e0b';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(swX1, top);
+            if (dcState.switchClosed) {
+                ctx.lineTo(swX2, top);
+            } else {
+                ctx.lineTo(swX2 - 4, top - 16);
+            }
+            ctx.stroke();
+            ctx.fillStyle = '#94a3b8';
+            ctx.font = '10px Inter';
+            ctx.textAlign = 'center';
+            ctx.fillText('SW1', (swX1 + swX2) / 2, top - 14);
+
+            // 3. Resistor R (Atas Tengah)
+            const rX = left + (right - left) * 0.48;
+            drawResistorSymbol(ctx, rX, top, '#f59e0b', `R=${dcState.R}Ω`);
+
+            // 4. Induktor L (Atas Kanan) - jika RLC
+            if (dcState.topology === 'RLC') {
+                const lX = left + (right - left) * 0.76;
+                drawInductorSymbol(ctx, lX, top, '#10b981', `L=${(dcState.L * 1000).toFixed(0)}mH`);
+            }
+
+            // 5. Kapasitor C (Sisi Kanan) dengan indikator muatan tegangan Vc
+            const chargeRatio = Math.min(1, Math.max(0, dcState.vc / Math.max(1, dcState.Vs)));
+            ctx.strokeStyle = '#06b6d4';
+            ctx.lineWidth = 3.5;
+            ctx.beginPath();
+            ctx.moveTo(right - 16, midY - 8);
+            ctx.lineTo(right + 16, midY - 8);
+            ctx.moveTo(right - 16, midY + 8);
+            ctx.lineTo(right + 16, midY + 8);
+            ctx.stroke();
+
+            // Efek pendar medan listrik di dalam kapasitor
+            if (chargeRatio > 0.02) {
+                ctx.fillStyle = `rgba(6, 182, 212, ${chargeRatio * 0.45})`;
+                ctx.fillRect(right - 14, midY - 6, 28, 12);
+            }
+            ctx.fillStyle = '#cbd5e1';
+            ctx.font = '11px JetBrains Mono';
+            ctx.textAlign = 'left';
+            ctx.fillText(`C=${(dcState.C * 1e6).toFixed(0)}µF`, right + 22, midY - 2);
+            ctx.fillStyle = '#06b6d4';
+            ctx.fillText(`Vc=${dcState.vc.toFixed(1)}V`, right + 22, midY + 13);
+        }
+
+        function getLoopPoint(dist, l, t, r, b) {
+            const w = r - l, h = b - t;
+            if (dist < w) return { x: l + dist, y: t };
+            dist -= w;
+            if (dist < h) return { x: r, y: t + dist };
+            dist -= h;
+            if (dist < w) return { x: r - dist, y: b };
+            dist -= w;
+            return { x: l, y: b - dist };
+        }
+
+        function drawResistorSymbol(ctx, cx, cy, color, label) {
+            ctx.fillStyle = '#090d16';
+            ctx.fillRect(cx - 24, cy - 8, 48, 16);
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 2.2;
+            ctx.beginPath();
+            ctx.moveTo(cx - 24, cy);
+            const zig = [-18, -12, -6, 0, 6, 12, 18];
+            zig.forEach((dx, idx) => {
+                ctx.lineTo(cx + dx, cy + (idx % 2 === 0 ? -7 : 7));
+            });
+            ctx.lineTo(cx + 24, cy);
+            ctx.stroke();
+            ctx.fillStyle = color;
+            ctx.font = '11px JetBrains Mono';
+            ctx.textAlign = 'center';
+            ctx.fillText(label, cx, cy - 13);
+        }
+
+        function drawInductorSymbol(ctx, cx, cy, color, label) {
+            ctx.fillStyle = '#090d16';
+            ctx.fillRect(cx - 26, cy - 10, 52, 14);
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 2.2;
+            ctx.beginPath();
+            for (let i = 0; i < 4; i++) {
+                const arcX = cx - 18 + i * 12;
+                ctx.arc(arcX, cy, 6, Math.PI, 0, false);
+            }
+            ctx.stroke();
+            ctx.fillStyle = color;
+            ctx.font = '11px JetBrains Mono';
+            ctx.textAlign = 'center';
+            ctx.fillText(label, cx, cy - 13);
+        }
+
+        // Skematik 2: DC-DC Buck Converter
+        function drawBuckSchematic(ctx, w, h) {
+            const padX = Math.max(40, w * 0.11);
+            const top = h * 0.28;
+            const bottom = h * 0.78;
+            const left = padX;
+            const right = w - padX;
+            const swX = left + (right - left) * 0.26;
+            const diodeX = left + (right - left) * 0.44;
+            const indX = left + (right - left) * 0.62;
+            const capX = left + (right - left) * 0.80;
+
+            // Kawat utama
+            ctx.strokeStyle = '#475569';
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            // Ground rail
+            ctx.moveTo(left, bottom);
+            ctx.lineTo(right, bottom);
+            // Input ke MOSFET
+            ctx.moveTo(left, top);
+            ctx.lineTo(swX - 18, top);
+            // MOSFET ke Induktor ke Output
+            ctx.moveTo(swX + 18, top);
+            ctx.lineTo(right, top);
+            // Cabang Dioda
+            ctx.moveTo(diodeX, top);
+            ctx.lineTo(diodeX, bottom);
+            // Cabang Kapasitor
+            ctx.moveTo(capX, top);
+            ctx.lineTo(capX, bottom);
+            // Cabang Beban R
+            ctx.moveTo(right, top);
+            ctx.lineTo(right, bottom);
+            ctx.stroke();
+
+            // Sorotan Jalur Aktif berdasarkan State PWM
+            ctx.lineWidth = 3.5;
+            if (buckState.pwmHigh) {
+                // Jalur ON: Vin -> MOSFET -> L -> Load
+                ctx.strokeStyle = 'rgba(245, 158, 11, 0.85)';
+                ctx.beginPath();
+                ctx.moveTo(left, top);
+                ctx.lineTo(right, top);
+                ctx.stroke();
+            } else if (buckState.iL > 0.02) {
+                // Jalur Freewheeling: Ground -> Dioda -> L -> Load
+                ctx.strokeStyle = 'rgba(6, 182, 212, 0.85)';
+                ctx.beginPath();
+                ctx.moveTo(diodeX, bottom);
+                ctx.lineTo(diodeX, top);
+                ctx.lineTo(right, top);
+                ctx.stroke();
+            }
+
+            // Sumber Vin
+            ctx.fillStyle = '#090d16';
+            ctx.fillRect(left - 14, (top + bottom) / 2 - 18, 28, 36);
+            ctx.strokeStyle = '#06b6d4';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(left - 14, (top + bottom) / 2 - 18, 28, 36);
+            ctx.fillStyle = '#06b6d4';
+            ctx.font = 'bold 11px JetBrains Mono';
+            ctx.textAlign = 'center';
+            ctx.fillText(`${buckState.Vin}V`, left, (top + bottom) / 2 + 4);
+            ctx.beginPath();
+            ctx.moveTo(left, top);
+            ctx.lineTo(left, (top + bottom) / 2 - 18);
+            ctx.moveTo(left, (top + bottom) / 2 + 18);
+            ctx.lineTo(left, bottom);
+            ctx.stroke();
+
+            // MOSFET Switch Box
+            ctx.fillStyle = buckState.pwmHigh ? '#f59e0b' : '#1e293b';
+            ctx.strokeStyle = buckState.pwmHigh ? '#fde68a' : '#64748b';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.roundRect(swX - 18, top - 14, 36, 28, 6);
+            ctx.fill();
+            ctx.stroke();
+            ctx.fillStyle = buckState.pwmHigh ? '#090d16' : '#cbd5e1';
+            ctx.font = 'bold 10px JetBrains Mono';
+            ctx.fillText(buckState.pwmHigh ? 'ON' : 'OFF', swX, top + 3);
+            ctx.fillStyle = '#f59e0b';
+            ctx.fillText(`MOSFET (D=${(buckState.D * 100).toFixed(0)}%)`, swX, top - 20);
+
+            // Dioda Freewheeling
+            const dMidY = (top + bottom) / 2;
+            const diodeActive = !buckState.pwmHigh && buckState.iL > 0.02;
+            ctx.fillStyle = diodeActive ? '#06b6d4' : '#334155';
+            ctx.beginPath();
+            ctx.moveTo(diodeX, dMidY - 10);
+            ctx.lineTo(diodeX - 10, dMidY + 8);
+            ctx.lineTo(diodeX + 10, dMidY + 8);
+            ctx.closePath();
+            ctx.fill();
+            ctx.strokeStyle = diodeActive ? '#06b6d4' : '#64748b';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(diodeX - 10, dMidY - 10);
+            ctx.lineTo(diodeX + 10, dMidY - 10);
+            ctx.stroke();
+            ctx.fillStyle = '#94a3b8';
+            ctx.font = '10px Inter';
+            ctx.fillText('Dioda', diodeX - 24, dMidY + 4);
+
+            // Induktor L
+            drawInductorSymbol(ctx, indX, top, '#10b981', `L=${(buckState.L * 1e6).toFixed(0)}µH`);
+
+            // Kapasitor Filter C
+            ctx.fillStyle = '#090d16';
+            ctx.fillRect(capX - 12, dMidY - 6, 24, 12);
+            ctx.strokeStyle = '#06b6d4';
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.moveTo(capX - 12, dMidY - 5);
+            ctx.lineTo(capX + 12, dMidY - 5);
+            ctx.moveTo(capX - 12, dMidY + 5);
+            ctx.lineTo(capX + 12, dMidY + 5);
+            ctx.stroke();
+            ctx.fillStyle = '#94a3b8';
+            ctx.font = '10px JetBrains Mono';
+            ctx.fillText(`C`, capX - 18, dMidY + 4);
+
+            // Beban R_load & Pembacaan Vout
+            ctx.fillStyle = '#090d16';
+            ctx.fillRect(right - 10, dMidY - 18, 20, 36);
+            ctx.strokeStyle = '#f43f5e';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(right - 10, dMidY - 18, 20, 36);
+            ctx.fillStyle = '#cbd5e1';
+            ctx.font = '10px JetBrains Mono';
+            ctx.textAlign = 'left';
+            ctx.fillText(`R=${buckState.R.toFixed(1)}Ω`, right + 14, dMidY - 4);
+            ctx.fillStyle = '#10b981';
+            ctx.font = 'bold 11px JetBrains Mono';
+            ctx.fillText(`Vo=${buckState.vOut.toFixed(2)}V`, right + 14, dMidY + 11);
+        }
+
+        // Skematik 3: Diagram Blok PID & Visualisasi Gerak Kereta/Aktuator ke Setpoint
+        function drawPidSchematic(ctx, w, h) {
+            // Bagian Atas: Diagram Blok Singkat
+            const topY = 34;
+            ctx.font = '11px JetBrains Mono';
+            ctx.textAlign = 'center';
+
+            const blocks = [
+                { x: w * 0.14, label: `SP: ${pidState.sp.toFixed(1)}m`, color: '#f59e0b' },
+                { x: w * 0.36, label: `PID (${pidState.Kp}/${pidState.Ki}/${pidState.Kd})`, color: '#10b981' },
+                { x: w * 0.62, label: `Plant (m=${pidState.m}kg)`, color: '#06b6d4' },
+                { x: w * 0.86, label: `Out: ${pidState.y.toFixed(2)}m`, color: '#f43f5e' }
+            ];
+
+            // Garis penghubung antar blok
+            ctx.strokeStyle = '#475569';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(blocks[0].x + 38, topY);
+            ctx.lineTo(blocks[3].x - 42, topY);
+            ctx.stroke();
+
+            blocks.forEach(b => {
+                ctx.fillStyle = '#111827';
+                ctx.strokeStyle = b.color;
+                ctx.lineWidth = 1.8;
+                ctx.beginPath();
+                ctx.roundRect(b.x - 44, topY - 14, 88, 28, 6);
+                ctx.fill();
+                ctx.stroke();
+                ctx.fillStyle = b.color;
+                ctx.fillText(b.label, b.x, topY + 4);
+            });
+
+            // Bagian Bawah: Lintasan Fisik Aktuator menuju Bendera Target (Setpoint)
+            const trackY = h * 0.72;
+            const trackLeft = 50;
+            const trackRight = w - 50;
+            const trackWidth = trackRight - trackLeft;
+            const maxScale = 2.2; // Skala lintasan 0 .. 2.2 meter
+
+            // Rel lintasan
+            ctx.strokeStyle = '#334155';
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.moveTo(trackLeft, trackY + 14);
+            ctx.lineTo(trackRight, trackY + 14);
+            ctx.stroke();
+
+            // Penanda skala lintasan
+            for (let m = 0; m <= 2.0; m += 0.5) {
+                const mx = trackLeft + (m / maxScale) * trackWidth;
+                ctx.fillStyle = '#64748b';
+                ctx.font = '10px JetBrains Mono';
+                ctx.fillText(`${m.toFixed(1)}m`, mx, trackY + 29);
+            }
+
+            // Target Setpoint (Garis vertikal & bendera amber)
+            const targetX = trackLeft + Math.min(1, Math.max(0, pidState.sp / maxScale)) * trackWidth;
+            ctx.strokeStyle = '#f59e0b';
+            ctx.setLineDash([4, 4]);
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(targetX, trackY - 34);
+            ctx.lineTo(targetX, trackY + 14);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            ctx.fillStyle = '#f59e0b';
+            ctx.beginPath();
+            ctx.moveTo(targetX, trackY - 34);
+            ctx.lineTo(targetX + 18, trackY - 27);
+            ctx.lineTo(targetX, trackY - 20);
+            ctx.closePath();
+            ctx.fill();
+
+            // Kereta / Massa Aktual (Cart)
+            const cartX = trackLeft + Math.min(1.05, Math.max(-0.05, pidState.y / maxScale)) * trackWidth;
+            ctx.fillStyle = '#06b6d4';
+            ctx.strokeStyle = '#cffafe';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.roundRect(cartX - 22, trackY - 16, 44, 24, 6);
+            ctx.fill();
+            ctx.stroke();
+
+            // Roda kereta
+            ctx.fillStyle = '#0f172a';
+            ctx.beginPath();
+            ctx.arc(cartX - 12, trackY + 10, 4.5, 0, Math.PI * 2);
+            ctx.arc(cartX + 12, trackY + 10, 4.5, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#090d16';
+            ctx.font = 'bold 10px JetBrains Mono';
+            ctx.fillText('MASS', cartX, trackY - 1);
+        }
+
+        // ----------------------------------------------------------------------------
+        // RENDER OSILOSKOP DIGITAL REAL-TIME
+        // ----------------------------------------------------------------------------
+        function renderScope() {
+            const rect = scopeCanvas.parentElement.getBoundingClientRect();
+            const w = rect.width;
+            const h = rect.height;
+            oCtx.clearRect(0, 0, w, h);
+
+            // Grid Osiloskop 10x8 divisi
+            const cols = 10, rows = 8;
+            oCtx.strokeStyle = 'rgba(30, 41, 59, 0.75)';
+            oCtx.lineWidth = 1;
+            oCtx.beginPath();
+            for (let c = 1; c < cols; c++) {
+                const x = (w / cols) * c;
+                oCtx.moveTo(x, 0);
+                oCtx.lineTo(x, h);
+            }
+            for (let r = 1; r < rows; r++) {
+                const y = (h / rows) * r;
+                oCtx.moveTo(0, y);
+                oCtx.lineTo(w, y);
+            }
+            oCtx.stroke();
+
+            if (activeTab === 'dc') {
+                drawDcScope(oCtx, w, h);
+            } else if (activeTab === 'buck') {
+                drawBuckScope(oCtx, w, h);
+            } else if (activeTab === 'pid') {
+                drawPidScope(oCtx, w, h);
+            }
+        }
+
+        function drawDcScope(ctx, w, h) {
+            const hist = dcState.history;
+            updateScopeLegend([
+                { label: 'V_kapasitor (V)', color: '#06b6d4' },
+                { label: 'V_sumber (V)', color: '#64748b', dashed: true },
+                { label: 'Arus I (A)', color: '#f59e0b' }
+            ]);
+            if (hist.length < 2) return;
+
+            const vMax = Math.max(dcState.Vs * 1.6, 5);
+            const iMax = Math.max(dcState.Vs / Math.max(1, dcState.R) * 1.8, 0.5);
+            const zeroY = h * 0.72; // Garis nol di 72% tinggi agar arus negatif RLC terlihat
+
+            // Garis Referensi 0
+            ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(0, zeroY);
+            ctx.lineTo(w, zeroY);
+            ctx.stroke();
+
+            // Plot Vs (Putus-putus)
+            plotSeries(ctx, hist, w, h, pt => zeroY - (pt.vs / vMax) * (zeroY - 16), '#64748b', 1.5, true);
+            // Plot Vc (Cyan)
+            plotSeries(ctx, hist, w, h, pt => zeroY - (pt.vc / vMax) * (zeroY - 16), '#06b6d4', 2.6, false);
+            // Plot Arus I (Amber)
+            plotSeries(ctx, hist, w, h, pt => zeroY - (pt.il / iMax) * (zeroY - 24), '#f59e0b', 2.0, false);
+        }
+
+        function drawBuckScope(ctx, w, h) {
+            const hist = buckState.history;
+            updateScopeLegend([
+                { label: 'PWM Gate', color: '#f59e0b' },
+                { label: 'Arus Induktor I_L (A)', color: '#10b981' },
+                { label: 'Tegangan Output V_out (V)', color: '#06b6d4' }
+            ]);
+            if (hist.length < 2) return;
+
+            // Bagi layar menjadi 2 zona vertikal: Atas (PWM & Arus Induktor), Bawah (Vout)
+            const splitY = h * 0.48;
+            ctx.strokeStyle = 'rgba(148, 163, 184, 0.25)';
+            ctx.beginPath();
+            ctx.moveTo(0, splitY);
+            ctx.lineTo(w, splitY);
+            ctx.stroke();
+
+            // 1. Sinyal PWM (Zona Atas)
+            plotSeries(ctx, hist, w, h, pt => (splitY - 12) - pt.pwm * (splitY - 28), 'rgba(245, 158, 11, 0.65)', 1.5, false);
+
+            // 2. Arus Induktor iL (Zona Atas)
+            const maxI = Math.max(3, (buckState.Vin / Math.max(2, buckState.R)) * 1.8);
+            plotSeries(ctx, hist, w, h, pt => (splitY - 10) - (pt.iL / maxI) * (splitY - 24), '#10b981', 2.4, false);
+
+            // 3. Tegangan Output Vout (Zona Bawah)
+            const maxV = Math.max(buckState.Vin * 1.1, 10);
+            const bottomY = h - 14;
+            // Garis target V_ideal = D * Vin
+            const targetY = bottomY - ((buckState.D * buckState.Vin) / maxV) * (bottomY - splitY - 16);
+            ctx.strokeStyle = 'rgba(6, 182, 212, 0.4)';
+            ctx.setLineDash([4, 4]);
+            ctx.beginPath();
+            ctx.moveTo(0, targetY);
+            ctx.lineTo(w, targetY);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            plotSeries(ctx, hist, w, h, pt => bottomY - (pt.vOut / maxV) * (bottomY - splitY - 16), '#06b6d4', 2.6, false);
+        }
+
+        function drawPidScope(ctx, w, h) {
+            const hist = pidState.history;
+            updateScopeLegend([
+                { label: 'Setpoint (SP)', color: '#f59e0b', dashed: true },
+                { label: 'Respons Aktual y(t)', color: '#10b981' },
+                { label: 'Sinyal Kendali u(t)', color: '#06b6d4' }
+            ]);
+            if (hist.length < 2) return;
+
+            const maxPos = 2.4;
+            const zeroY = h * 0.78;
+
+            ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
+            ctx.beginPath();
+            ctx.moveTo(0, zeroY);
+            ctx.lineTo(w, zeroY);
+            ctx.stroke();
+
+            // Sinyal Kendali u(t) diskalakan [-60..60]
+            plotSeries(ctx, hist, w, h, pt => zeroY - (pt.u / 60) * (zeroY - 24), 'rgba(6, 182, 212, 0.5)', 1.5, false);
+            // Setpoint
+            plotSeries(ctx, hist, w, h, pt => zeroY - (pt.sp / maxPos) * (zeroY - 20), '#f59e0b', 2.0, true);
+            // Respons Aktual y(t)
+            plotSeries(ctx, hist, w, h, pt => zeroY - (pt.y / maxPos) * (zeroY - 20), '#10b981', 2.8, false);
+        }
+
+        function plotSeries(ctx, hist, w, h, yMapper, color, lineWidth, dashed) {
+            ctx.save();
+            ctx.strokeStyle = color;
+            ctx.lineWidth = lineWidth;
+            if (dashed) ctx.setLineDash([5, 5]);
+            ctx.beginPath();
+
+            const maxPts = 350;
+            const stepX = w / (maxPts - 1);
+            const startOffset = (maxPts - hist.length) * stepX;
+
+            for (let i = 0; i < hist.length; i++) {
+                const x = startOffset + i * stepX;
+                const y = Math.max(4, Math.min(h - 4, yMapper(hist[i])));
+                if (i === 0) ctx.moveTo(x, y);
+                else ctx.lineTo(x, y);
+            }
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        function updateScopeLegend(items) {
+            const container = document.getElementById('scope-legend');
+            container.innerHTML = items.map(item => `
+                <div class="flex items-center gap-1.5">
+                    <span class="w-3 h-0.5 inline-block" style="background-color: ${item.color}; ${item.dashed ? 'border-top: 2px dashed ' + item.color + '; background:none;' : ''}"></span>
+                    <span class="text-slate-300 text-[11px]">${item.label}</span>
+                </div>
+            `).join('');
+        }
+
+        function updateLiveReadouts() {
+            const container = document.getElementById('live-readouts');
+            if (activeTab === 'dc') {
+                const pRes = (dcState.il * dcState.il * dcState.R);
+                container.innerHTML = `
+                    <div class="bg-lab-bg border border-lab-border rounded-xl p-2.5">
+                        <span class="text-[10px] text-slate-400 block">Tegangan Kapasitor (V<sub>c</sub>)</span>
+                        <span class="font-mono text-sm font-bold text-cyan-400">${dcState.vc.toFixed(2)} V</span>
+                    </div>
+                    <div class="bg-lab-bg border border-lab-border rounded-xl p-2.5">
+                        <span class="text-[10px] text-slate-400 block">Arus Rangkaian (I)</span>
+                        <span class="font-mono text-sm font-bold text-amber-400">${dcState.il.toFixed(3)} A</span>
+                    </div>
+                    <div class="bg-lab-bg border border-lab-border rounded-xl p-2.5">
+                        <span class="text-[10px] text-slate-400 block">Daya Disipasi R (P<sub>R</sub>)</span>
+                        <span class="font-mono text-sm font-bold text-rose-400">${pRes.toFixed(2)} W</span>
+                    </div>
+                    <div class="bg-lab-bg border border-lab-border rounded-xl p-2.5">
+                        <span class="text-[10px] text-slate-400 block">Waktu Simulasi (t)</span>
+                        <span class="font-mono text-sm font-bold text-slate-200">${simTime.toFixed(2)} s</span>
+                    </div>
+                `;
+            } else if (activeTab === 'buck') {
+                const pOut = (buckState.vOut * buckState.vOut) / buckState.R;
+                container.innerHTML = `
+                    <div class="bg-lab-bg border border-lab-border rounded-xl p-2.5">
+                        <span class="text-[10px] text-slate-400 block">Tegangan Output (V<sub>out</sub>)</span>
+                        <span class="font-mono text-sm font-bold text-cyan-400">${buckState.vOut.toFixed(2)} V</span>
+                    </div>
+                    <div class="bg-lab-bg border border-lab-border rounded-xl p-2.5">
+                        <span class="text-[10px] text-slate-400 block">Arus Induktor (I<sub>L</sub>)</span>
+                        <span class="font-mono text-sm font-bold text-emerald-400">${buckState.iL.toFixed(2)} A</span>
+                    </div>
+                    <div class="bg-lab-bg border border-lab-border rounded-xl p-2.5">
+                        <span class="text-[10px] text-slate-400 block">Daya Beban (P<sub>out</sub>)</span>
+                        <span class="font-mono text-sm font-bold text-amber-400">${pOut.toFixed(2)} W</span>
+                    </div>
+                    <div class="bg-lab-bg border border-lab-border rounded-xl p-2.5">
+                        <span class="text-[10px] text-slate-400 block">Status MOSFET</span>
+                        <span class="font-mono text-sm font-bold ${buckState.pwmHigh ? 'text-amber-400' : 'text-slate-400'}">${buckState.pwmHigh ? 'ON (Konduksi)' : 'OFF (Freewheel)'}</span>
+                    </div>
+                `;
+            } else if (activeTab === 'pid') {
+                const err = pidState.sp - pidState.y;
+                const lastU = pidState.history.length ? pidState.history[pidState.history.length - 1].u : 0;
+                container.innerHTML = `
+                    <div class="bg-lab-bg border border-lab-border rounded-xl p-2.5">
+                        <span class="text-[10px] text-slate-400 block">Posisi Aktual y(t)</span>
+                        <span class="font-mono text-sm font-bold text-emerald-400">${pidState.y.toFixed(3)} m</span>
+                    </div>
+                    <div class="bg-lab-bg border border-lab-border rounded-xl p-2.5">
+                        <span class="text-[10px] text-slate-400 block">Galat / Error e(t)</span>
+                        <span class="font-mono text-sm font-bold text-amber-400">${err.toFixed(3)} m</span>
+                    </div>
+                    <div class="bg-lab-bg border border-lab-border rounded-xl p-2.5">
+                        <span class="text-[10px] text-slate-400 block">Sinyal Kendali u(t)</span>
+                        <span class="font-mono text-sm font-bold text-cyan-400">${lastU.toFixed(2)} N</span>
+                    </div>
+                    <div class="bg-lab-bg border border-lab-border rounded-xl p-2.5">
+                        <span class="text-[10px] text-slate-400 block">Kecepatan v(t)</span>
+                        <span class="font-mono text-sm font-bold text-slate-200">${pidState.v.toFixed(2)} m/s</span>
+                    </div>
+                `;
+            }
+        }
+    </script>
+</body>
+</html>
